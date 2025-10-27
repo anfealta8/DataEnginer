@@ -1,0 +1,74 @@
+# Título: Flujo de Integración Continua (CI) del Proyecto Data Engineer
+
+name: CI - Calidad de Código y Tests
+
+# El workflow se ejecuta en cualquier 'push' a las ramas de desarrollo/principal
+# y en cualquier Pull Request (PR) dirigido a ellas.
+on:
+  push:
+    branches:
+      - main
+      - dev
+      - feature/* # Se ejecuta en ramas de funcionalidad
+
+  pull_request:
+    branches:
+      - main
+      - dev
+
+jobs:
+  quality_checks_and_test:
+    name: Linting, Pruebas y Simulación de Despliegue
+    
+    runs-on: ubuntu-latest
+    
+    # Se simula el entorno de producción levantando un servicio MySQL
+    # para validar que el script data_modeling_mysql.py pueda conectarse.
+    services:
+      mysql:
+        image: mysql/mysql-server:8.0
+        env:
+          # NOTA: La contraseña debe ser configurada como un Secreto en GitHub
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_PASS }} 
+          MYSQL_DATABASE: logs_warehouse
+        ports:
+          # El puerto 3306 es el estándar. GitHub lo mapea al host.
+          - 3306:3306
+        # Espera a que MySQL esté en buen estado antes de ejecutar los pasos de Python
+        options: --health-cmd="mysqladmin ping -u root -p${{ secrets.MYSQL_PASS }}" --health-interval=10s --health-timeout=5s --health-retries=10 
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      
+      # Instalar las dependencias definidas en requirements.txt
+      - name: Instalar Dependencias
+        run: pip install -r requirements.txt
+
+      # ----------------------------------------------------
+      # 1. PASO DE CALIDAD Y PRUEBAS
+      # ----------------------------------------------------
+      # Ejecuta el script auxiliar que corre Black, Flake8 y Pytest.
+      - name: Ejecutar Chequeos de Calidad y Tests
+        # Se asegura que el script tenga permisos de ejecución y luego se corre.
+        run: chmod +x ci/run_checks.sh && ci/run_checks.sh
+        
+      # ----------------------------------------------------
+      # 2. SIMULACIÓN DE BUILD (Publicación de imagen Docker)
+      # ----------------------------------------------------
+      # Este paso simula el requisito de 'publicación de imagen Docker'.
+      # Solo se ejecuta en la rama principal después de que todo haya pasado (CD).
+      - name: Simular Construcción y Etiquetado de Imagen Docker (CD)
+        if: github.ref == 'refs/heads/main' 
+        run: |
+          # Se genera una etiqueta única con el número de ejecución (para Rollback).
+          VERSION_TAG=v1.0.${{ github.run_number }}
+          echo "Simulando construcción de imagen Docker con etiqueta: ${VERSION_TAG}"
+          echo "docker build -t mi-repo/etl-pipeline:${VERSION_TAG} ."
+          echo "docker push mi-repo/etl-pipeline:${VERSION_TAG}"
+          echo "La imagen ha sido construida y etiquetada, lista para el Despliegue Continuo (CD)."

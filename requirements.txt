@@ -1,0 +1,28 @@
+--- Dependencias Principales ---
+
+polars==0.20.20           # ETL de logs de alto rendimiento
+pandas==2.2.2             # Compatibilidad (si se necesita, si no, se puede remover)
+
+--- Conexión a Base de Datos ---
+
+Se utiliza el conector nativo de MySQL para el script 'data_modeling_mysql.py'.
+
+mysql-connector-python==8.4.0
+
+Opcional: sqlalchemy si se usó para construir el DAG de Airflow
+
+sqlalchemy==2.0.31
+
+--- Orquestación (si se necesita en el entorno de CI) ---
+
+Si el CI solo prueba el código ETL y no el DAG, no es estrictamente necesario,
+
+pero se incluye para completar el entorno:
+
+apache-airflow==2.9.2
+
+--- Dependencias para Calidad de Código y Pruebas (CI/CD) ---
+
+pytest==8.0.0             # Ejecución de pruebas unitarias
+flake8==7.1.0             # Linter estático (Estilo PEP 8)
+black==24.4.2             # Formateador de código (Chequeo de formato en CI)
